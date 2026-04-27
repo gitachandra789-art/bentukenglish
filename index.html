@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Game Edukasi Interaktif - New Game</title>
+    <style>
+        :root {
+            --bg-color: #fdf5e6;
+            --circle: #ff6b6b; --square: #4ecdc4; --tri: #ffe66d; --rect: #4a90e2;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0; padding: 15px;
+            display: flex; flex-direction: column; align-items: center;
+            touch-action: manipulation;
+        }
+
+        .game-container {
+            background: white; max-width: 800px; width: 100%;
+            padding: 20px; border-radius: 20px; box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+            position: relative;
+        }
+
+        .header-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        h1 { font-size: 20px; color: #333; margin: 0; }
+        
+        .score { font-weight: bold; color: var(--rect); font-size: 18px; }
+
+        .btn-new-game {
+            background-color: #ff6b6b;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 10px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #d43f3f;
+            transition: 0.1s;
+        }
+
+        .btn-new-game:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #d43f3f;
+        }
+
+        /* Grid Target */
+        .drop-grid {
+            display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 25px;
+        }
+        @media (min-width: 600px) { .drop-grid { grid-template-columns: repeat(4, 1fr); } }
+
+        .drop-zone {
+            min-height: 150px; border: 2px dashed #bbb; border-radius: 15px;
+            display: flex; flex-wrap: wrap; align-content: flex-start;
+            justify-content: center; padding: 10px;
+            background: #fff; transition: 0.2s;
+        }
+        .drop-zone.hover { background: #e3f2fd; border-color: var(--rect); }
+
+        .zone-header { width: 100%; text-align: center; margin-bottom: 10px; }
+        .target-shape { width: 30px; height: 30px; border: 2px solid #333; margin: 0 auto 5px; }
+        .t-circle { border-radius: 50%; background: var(--circle); }
+        .t-square { background: var(--square); }
+        .t-triangle { clip-path: polygon(50% 0%, 0% 100%, 100% 100%); background: var(--tri); border: none; }
+        .t-rect { width: 45px; height: 25px; background: var(--rect); }
+
+        /* Area Item */
+        .items-pool {
+            display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;
+            padding: 15px; background: #eee; border-radius: 15px; min-height: 120px;
+        }
+
+        .item {
+            width: 70px; height: 70px; background: white; border: 1px solid #ddd;
+            border-radius: 12px; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; cursor: grab;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+        .item .emoji { font-size: 28px; }
+        .item .name { font-size: 8px; font-weight: bold; margin-top: 4px; text-transform: uppercase; }
+
+        /* Overlay Start */
+        #overlay {
+            position: fixed; top:0; left:0; width:100%; height:100%;
+            background: rgba(0,0,0,0.9); display: flex; flex-direction: column;
+            justify-content: center; align-items: center; z-index: 100; color: white;
+        }
+        .btn-start {
+            padding: 20px 40px; font-size: 24px; border-radius: 50px; border: none;
+            background: #4ecdc4; color: white; font-weight: bold; cursor: pointer;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="overlay">
+        <h2 style="margin-bottom: 30px;">Belajar Bentuk Bersama!</h2>
+        <button class="btn-start" onclick="startApp()">MULAI MAIN</button>
+    </div>
+
+    <div class="game-container">
+        <div class="header-controls">
+            <button class="btn-new-game" onclick="resetGame()">NEW GAME</button>
+            <div class="score">Skor: <span id="score">0</span> / 12</div>
+        </div>
+
+        <div class="drop-grid">
+            <div class="drop-zone" data-shape="circle">
+                <div class="zone-header"><div class="target-shape t-circle"></div><span>CIRCLE</span></div>
+            </div>
+            <div class="drop-zone" data-shape="square">
+                <div class="zone-header"><div class="target-shape t-square"></div><span>SQUARE</span></div>
+            </div>
+            <div class="drop-zone" data-shape="triangle">
+                <div class="zone-header"><div class="target-shape t-triangle"></div><span>TRIANGLE</span></div>
+            </div>
+            <div class="drop-zone" data-shape="rectangle">
+                <div class="zone-header"><div class="target-shape t-rect"></div><span>RECTANGLE</span></div>
+            </div>
+        </div>
+
+        <div class="items-pool" id="pool"></div>
+    </div>
+
+    <script>
+        const itemsData = [
+            { name: 'Donut', type: 'circle', emoji: '🍩' },
+            { name: 'Clock', type: 'circle', emoji: '⏰' },
+            { name: 'Ball', type: 'circle', emoji: '⚽' },
+            { name: 'Dice', type: 'square', emoji: '🎲' },
+            { name: 'Window', type: 'square', emoji: '🪟' },
+            { name: 'Box', type: 'square', emoji: '📦' },
+            { name: 'Pizza', type: 'triangle', emoji: '🍕' },
+            { name: 'Watermelon', type: 'triangle', emoji: '🍉' },
+            { name: 'Set Square', type: 'triangle', emoji: '📐' },
+            { name: 'Door', type: 'rectangle', emoji: '🚪' },
+            { name: 'Envelope', type: 'rectangle', emoji: '✉️' },
+            { name: 'Ruler', type: 'rectangle', emoji: '📏' }
+        ];
+
+        let score = 0;
+        let femaleVoice = null;
+
+        function loadVoices() {
+            const voices = window.speechSynthesis.getVoices();
+            femaleVoice = voices.find(v => (v.name.includes('Female') || v.name.includes('Google US English') || v.name.includes('Samantha')) && v.lang.includes('en'));
+            if (!femaleVoice) femaleVoice = voices.find(v => v.lang.includes('en'));
+        }
+
+        window.speechSynthesis.onvoiceschanged = loadVoices;
+
+        function speak(text) {
+            window.speechSynthesis.cancel();
+            const msg = new SpeechSynthesisUtterance(text);
+            if (femaleVoice) msg.voice = femaleVoice;
+            msg.lang = 'en-US';
+            msg.pitch = 1.3;
+            msg.rate = 0.9;
+            window.speechSynthesis.speak(msg);
+        }
+
+        function startApp() {
+            document.getElementById('overlay').style.display = 'none';
+            resetGame();
+        }
+
+        function resetGame() {
+            score = 0;
+            document.getElementById('score').innerText = score;
+            const pool = document.getElementById('pool');
+            pool.innerHTML = '';
+            
+            // Bersihkan drop zones dari item sebelumnya (sisakan header)
+            document.querySelectorAll('.drop-zone').forEach(zone => {
+                const header = zone.querySelector('.zone-header');
+                zone.innerHTML = '';
+                zone.appendChild(header);
+            });
+
+            speak("New Game! Let's sort the shapes.");
+
+            const shuffled = [...itemsData].sort(() => Math.random() - 0.5);
+            shuffled.forEach(item => {
+                const el = document.createElement('div');
+                el.className = 'item';
+                el.draggable = true;
+                el.innerHTML = `<span class="emoji">${item.emoji}</span><span class="name">${item.name}</span>`;
+                
+                el.ondragstart = (e) => {
+                    e.dataTransfer.setData('type', item.type);
+                    e.dataTransfer.setData('name', item.name);
+                    window.draggedItem = el;
+                    speak(item.name);
+                };
+
+                // Click support
+                el.onclick = () => speak(item.name);
+
+                pool.appendChild(el);
+            });
+        }
+
+        document.querySelectorAll('.drop-zone').forEach(zone => {
+            zone.ondragover = (e) => e.preventDefault();
+            zone.ondragenter = () => zone.classList.add('hover');
+            zone.ondragleave = () => zone.classList.remove('hover');
+            
+            zone.ondrop = (e) => {
+                zone.classList.remove('hover');
+                const type = e.dataTransfer.getData('type');
+                const name = e.dataTransfer.getData('name');
+
+                if (type === zone.dataset.shape) {
+                    score++;
+                    document.getElementById('score').innerText = score;
+                    speak("Correct! " + name);
+                    
+                    const clone = window.draggedItem.cloneNode(true);
+                    clone.style.width = "45px"; clone.style.height = "45px";
+                    clone.style.margin = "2px";
+                    clone.querySelector('.name').style.display = 'none';
+                    clone.querySelector('.emoji').style.fontSize = '20px';
+                    zone.appendChild(clone);
+                    window.draggedItem.remove();
+
+                    if(score === 12) {
+                        setTimeout(() => speak("Excellent! You finished the game!"), 500);
+                    }
+                } else {
+                    speak("Try again.");
+                }
+            };
+        });
+
+        loadVoices();
+    </script>
+</body>
+</html>
